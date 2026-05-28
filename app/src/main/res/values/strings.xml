@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">Catatan Pelajar</string>
+    <string name="title_activity_login">Masuk</string>
+    <string name="prompt_password">Masukkan sandi (abc123)</string>
+    <string name="btn_login">Masuk</string>
+    <string name="msg_login_success">Selamat datang kembali!</string>
+    <string name="msg_login_failed">Sandi salah. Coba lagi.</string>
+    <string name="menu_logout">Keluar</string>
+    <string name="menu_android_docs">Dokumentasi Android</string>
+    <string name="menu_delete">Hapus</string>
+    <string name="menu_share">Bagikan Catatan</string>
+    <string name="btn_add_note">Tambah Catatan</string>
+    <string name="title_add_note">Buat Catatan Baru</string>
+    <string name="title_edit_note">Ubah Catatan</string>
+    <string name="hint_title">Judul Catatan</string>
+    <string name="hint_content">Tulis detail catatan Anda di sini...</string>
+    <string name="label_priority">Prioritas</string>
+    <string name="priority_low">Prioritas Rendah</string>
+    <string name="priority_high">Prioritas Tinggi</string>
+    <string name="label_starred">Tandai sebagai Penting (Bintang)</string>
+    <string name="label_reminder">Atur Pengingat</string>
+    <string name="btn_pick_date">Pilih Tanggal</string>
+    <string name="btn_pick_time">Pilih Waktu</string>
+    <string name="btn_save">Simpan</string>
+    <string name="btn_cancel">Batal</string>
+    <string name="confirm_delete_msg">Apakah Anda yakin ingin menghapus catatan ini?</string>
+    <string name="confirm_discard_msg">Buang perubahan dan kembali?</string>
+    <string name="yes">Ya</string>
+    <string name="no">Tidak</string>
+</resources>

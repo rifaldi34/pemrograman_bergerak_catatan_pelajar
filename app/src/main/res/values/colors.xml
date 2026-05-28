@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    
+    <!-- Modern Color Palette (Green/Emerald Theme) -->
+    <color name="colorPrimary">#10B981</color>
+    <color name="colorPrimaryDark">#047857</color>
+    <color name="colorAccent">#34D399</color>
+    
+    <!-- App-specific Colors -->
+    <color name="priority_low">#4CAF50</color>    <!-- Green -->
+    <color name="priority_high">#F44336</color>   <!-- Red -->
+    <color name="star_active">#FFC107</color>     <!-- Amber/Yellow -->
+    <color name="star_inactive">#B0BEC5</color>   <!-- Blue Grey -->
+    <color name="bg_card">#FAFAFA</color>
+</resources>
