@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Catatan Pelajar</string>
     <string name="title_activity_login">Masuk</string>
-    <string name="prompt_password">Masukkan sandi (abc123)</string>
+    <string name="prompt_password">Masukkan sandi (username123)</string>
     <string name="btn_login">Masuk</string>
     <string name="msg_login_success">Selamat datang kembali!</string>
     <string name="msg_login_failed">Sandi salah. Coba lagi.</string>
