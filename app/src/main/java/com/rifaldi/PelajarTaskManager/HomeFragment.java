@@ -3,7 +3,6 @@ package com.rifaldi.PelajarTaskManager;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Bundle;
-import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -13,13 +12,15 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
-import org.json.JSONArray;
-import org.json.JSONException;
+import com.rifaldi.PelajarTaskManager.data.AppDatabase;
+import com.rifaldi.PelajarTaskManager.data.TaskEntity;
+
+import java.util.List;
+import java.util.concurrent.Executors;
 
 public class HomeFragment extends Fragment {
     private static final String TAG = "HomeFragment";
-    private static final String PREFS_NAME = "notes_pref";
-    private static final String KEY_NOTES = "notes_list";
+    private static final String PREFS_NAME = "settings_pref";
 
     private TextView tvWelcome;
     private TextView tvStatTotal;
@@ -44,54 +45,46 @@ public class HomeFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
-        // Recalculate statistics when returning to Home fragment
         updateDashboardStats();
     }
 
     private void updateDashboardStats() {
-        if (getActivity() == null) return;
+        if (getActivity() == null || getContext() == null) return;
 
-        // 1. Greet logged-in user
-        String username = "Pelajar";
-        if (getActivity().getIntent() != null) {
-            String intentUser = getActivity().getIntent().getStringExtra("USERNAME");
-            if (intentUser != null && !intentUser.isEmpty()) {
-                username = intentUser;
+        SharedPreferences prefs = getActivity().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String username = prefs.getString("nama_pengguna", null);
+        if (username == null || username.isEmpty()) {
+            if (getActivity().getIntent() != null) {
+                username = getActivity().getIntent().getStringExtra("USERNAME");
             }
+        }
+        if (username == null || username.isEmpty()) {
+            username = "Pelajar";
         }
         tvWelcome.setText("Selamat Datang, " + username + "!");
 
-        // 2. Load notes list to calculate statistics
-        SharedPreferences sharedPreferences = getActivity().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        String notesJson = sharedPreferences.getString(KEY_NOTES, null);
+        Executors.newSingleThreadExecutor().execute(() -> {
+            List<TaskEntity> tasks = AppDatabase.getInstance(requireContext()).taskDao().getAllTasks();
+            int totalTasks = tasks.size();
+            int starredTasks = 0;
+            int highPriorityTasks = 0;
 
-        int totalTasks = 0;
-        int starredTasks = 0;
-        int highPriorityTasks = 0;
-
-        if (notesJson != null) {
-            try {
-                JSONArray jsonArray = new JSONArray(notesJson);
-                totalTasks = jsonArray.length();
-                for (int i = 0; i < jsonArray.length(); i++) {
-                    Note note = Note.fromJson(jsonArray.getString(i));
-                    if (note != null) {
-                        if (note.isStarred()) {
-                            starredTasks++;
-                        }
-                        if ("High".equalsIgnoreCase(note.getPriority())) {
-                            highPriorityTasks++;
-                        }
-                    }
-                }
-            } catch (JSONException e) {
-                Log.e(TAG, "Error parsing saved notes JSON for stats", e);
+            for (TaskEntity task : tasks) {
+                if (task.isStarred()) starredTasks++;
+                if ("High".equalsIgnoreCase(task.getPriority())) highPriorityTasks++;
             }
-        }
 
-        // 3. Update text views
-        tvStatTotal.setText(String.valueOf(totalTasks));
-        tvStatStarred.setText(String.valueOf(starredTasks));
-        tvStatHigh.setText(String.valueOf(highPriorityTasks));
+            final int finalTotal = totalTasks;
+            final int finalStarred = starredTasks;
+            final int finalHigh = highPriorityTasks;
+
+            if (getActivity() != null) {
+                getActivity().runOnUiThread(() -> {
+                    tvStatTotal.setText(String.valueOf(finalTotal));
+                    tvStatStarred.setText(String.valueOf(finalStarred));
+                    tvStatHigh.setText(String.valueOf(finalHigh));
+                });
+            }
+        });
     }
 }

@@ -53,9 +53,16 @@ public class AdminPanelFragment extends Fragment {
                         .setTitle("Hapus Semua Catatan")
                         .setMessage("Apakah Anda yakin ingin menghapus semua catatan yang tersimpan di database?")
                         .setPositiveButton("Ya, Hapus", (dialog, which) -> {
-                            SharedPreferences sharedPreferences = getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-                            sharedPreferences.edit().remove(KEY_NOTES).apply();
-                            Toast.makeText(getContext(), "Seluruh database catatan berhasil dikosongkan!", Toast.LENGTH_LONG).show();
+                            java.util.concurrent.Executors.newSingleThreadExecutor().execute(() -> {
+                                com.rifaldi.PelajarTaskManager.data.AppDatabase.getInstance(getContext()).taskDao().deleteAll();
+                                if (getActivity() != null) {
+                                    getActivity().runOnUiThread(() -> {
+                                        SharedPreferences sharedPreferences = getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                                        sharedPreferences.edit().remove(KEY_NOTES).apply();
+                                        Toast.makeText(getContext(), "Seluruh database aktivitas berhasil dikosongkan!", Toast.LENGTH_LONG).show();
+                                    });
+                                }
+                            });
                         })
                         .setNegativeButton("Batal", null)
                         .show();

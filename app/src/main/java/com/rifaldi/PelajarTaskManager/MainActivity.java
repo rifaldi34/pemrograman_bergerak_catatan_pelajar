@@ -34,21 +34,20 @@ public class MainActivity extends AppCompatActivity {
         if (username == null) username = "Guest";
         if (status == null) status = "User";
 
-        TextView tvUsername = findViewById(R.id.tv_username);
-        TextView tvStatus = findViewById(R.id.tv_status);
         Button btnLogout = findViewById(R.id.btn_logout);
         BottomNavigationView bottomNavigation = findViewById(R.id.bottom_navigation);
 
-        tvUsername.setText("Pengguna: " + username);
-        tvStatus.setText("Status: " + status);
+        updateHeaderInfo();
 
         // Logout action
-        btnLogout.setOnClickListener(v -> {
-            Log.i(TAG, "User logging out");
-            Intent intent = new Intent(MainActivity.this, LoginActivity.class);
-            startActivity(intent);
-            finish();
-        });
+        if (btnLogout != null) {
+            btnLogout.setOnClickListener(v -> {
+                Log.i(TAG, "User logging out");
+                Intent intent = new Intent(MainActivity.this, LoginActivity.class);
+                startActivity(intent);
+                finish();
+            });
+        }
 
         // Bottom Navigation listener
         bottomNavigation.setOnItemSelectedListener(item -> {
@@ -59,8 +58,8 @@ public class MainActivity extends AppCompatActivity {
                 selectedFragment = new HomeFragment();
             } else if (itemId == R.id.navigation_tasks) {
                 selectedFragment = new TaskFragment();
-            } else if (itemId == R.id.navigation_admin) {
-                selectedFragment = AdminPanelFragment.newInstance(status);
+            } else if (itemId == R.id.navigation_settings) {
+                selectedFragment = new SettingsFragment();
             }
 
             if (selectedFragment != null) {
@@ -72,11 +71,30 @@ public class MainActivity extends AppCompatActivity {
             return false;
         });
 
-        // Default layout selection (HomeFragment)
+        // Default layout selection (HomeFragment - Dashboard)
         if (savedInstanceState == null) {
             getSupportFragmentManager().beginTransaction()
                     .replace(R.id.fragment_container, new HomeFragment())
                     .commit();
         }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        updateHeaderInfo();
+    }
+
+    private void updateHeaderInfo() {
+        android.content.SharedPreferences prefs = getSharedPreferences("settings_pref", MODE_PRIVATE);
+        String savedUser = prefs.getString("nama_pengguna", username);
+        if (savedUser != null && !savedUser.isEmpty()) {
+            username = savedUser;
+        }
+
+        TextView tvUsername = findViewById(R.id.tv_username);
+        TextView tvStatus = findViewById(R.id.tv_status);
+        if (tvUsername != null) tvUsername.setText("Pengguna: " + username);
+        if (tvStatus != null) tvStatus.setText("Status: " + status);
     }
 }

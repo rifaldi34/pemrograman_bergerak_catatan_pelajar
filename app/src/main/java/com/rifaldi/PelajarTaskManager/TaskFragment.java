@@ -1,8 +1,7 @@
 package com.rifaldi.PelajarTaskManager;
 
-import android.content.Context;
+import android.app.Activity;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.ContextMenu;
@@ -26,32 +25,27 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
-
-import org.json.JSONArray;
-import org.json.JSONException;
+import com.rifaldi.PelajarTaskManager.data.AppDatabase;
+import com.rifaldi.PelajarTaskManager.data.TaskEntity;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.Executors;
 
 public class TaskFragment extends Fragment {
     private static final String TAG = "TaskFragment";
-    private static final String PREFS_NAME = "notes_pref";
-    private static final String KEY_NOTES = "notes_list";
 
-    private final List<Note> noteList = new ArrayList<>();
-    private NoteAdapter adapter;
+    private final List<TaskEntity> taskList = new ArrayList<>();
+    private TaskAdapter adapter;
     private RecyclerView rvNotes;
     private LinearLayout layoutEmpty;
-    private int selectedNotePosition = -1;
+    private int selectedTaskPosition = -1;
 
-    private final ActivityResultLauncher<Intent> addEditNoteLauncher = registerForActivityResult(
+    private final ActivityResultLauncher<Intent> addEditTaskLauncher = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(),
             result -> {
-                if (result.getResultCode() == android.app.Activity.RESULT_OK && result.getData() != null) {
-                    Note note = (Note) result.getData().getSerializableExtra(AddEditNoteActivity.EXTRA_NOTE);
-                    if (note != null) {
-                        handleNoteSaveResult(note);
-                    }
+                if (result.getResultCode() == Activity.RESULT_OK) {
+                    loadTasksFromDatabase();
                 }
             }
     );
@@ -66,15 +60,15 @@ public class TaskFragment extends Fragment {
         FloatingActionButton fabAddNote = view.findViewById(R.id.fab_add_note);
 
         rvNotes.setLayoutManager(new LinearLayoutManager(getContext()));
-        adapter = new NoteAdapter();
+        adapter = new TaskAdapter();
         rvNotes.setAdapter(adapter);
 
-        loadNotesFromPreferences();
+        loadTasksFromDatabase();
 
         fabAddNote.setOnClickListener(v -> {
             Log.d(TAG, "FAB clicked: launching AddEditNoteActivity");
             Intent intent = new Intent(getActivity(), AddEditNoteActivity.class);
-            addEditNoteLauncher.launch(intent);
+            addEditTaskLauncher.launch(intent);
         });
 
         registerForContextMenu(rvNotes);
@@ -82,29 +76,28 @@ public class TaskFragment extends Fragment {
         return view;
     }
 
-    private void handleNoteSaveResult(Note savedNote) {
-        int existingIndex = -1;
-        for (int i = 0; i < noteList.size(); i++) {
-            if (noteList.get(i).getId().equals(savedNote.getId())) {
-                existingIndex = i;
-                break;
+    @Override
+    public void onResume() {
+        super.onResume();
+        loadTasksFromDatabase();
+    }
+
+    private void loadTasksFromDatabase() {
+        if (getContext() == null) return;
+        Executors.newSingleThreadExecutor().execute(() -> {
+            List<TaskEntity> tasks = AppDatabase.getInstance(requireContext()).taskDao().getAllTasks();
+            if (getActivity() != null) {
+                getActivity().runOnUiThread(() -> {
+                    taskList.clear();
+                    taskList.addAll(tasks);
+                    updateUIState();
+                });
             }
-        }
-
-        if (existingIndex >= 0) {
-            noteList.set(existingIndex, savedNote);
-            Toast.makeText(getContext(), "Catatan berhasil diperbarui", Toast.LENGTH_SHORT).show();
-        } else {
-            noteList.add(savedNote);
-            Toast.makeText(getContext(), "Catatan berhasil disimpan", Toast.LENGTH_SHORT).show();
-        }
-
-        saveNotesToPreferences();
-        updateUIState();
+        });
     }
 
     private void updateUIState() {
-        if (noteList.isEmpty()) {
+        if (taskList.isEmpty()) {
             layoutEmpty.setVisibility(View.VISIBLE);
             rvNotes.setVisibility(View.GONE);
         } else {
@@ -112,41 +105,6 @@ public class TaskFragment extends Fragment {
             rvNotes.setVisibility(View.VISIBLE);
         }
         adapter.notifyDataSetChanged();
-    }
-
-    private void saveNotesToPreferences() {
-        if (getActivity() == null) return;
-        SharedPreferences sharedPreferences = getActivity().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        SharedPreferences.Editor editor = sharedPreferences.edit();
-        JSONArray jsonArray = new JSONArray();
-        for (Note note : noteList) {
-            jsonArray.put(note.toJson());
-        }
-        editor.putString(KEY_NOTES, jsonArray.toString());
-        editor.apply();
-        Log.d(TAG, "Saved " + noteList.size() + " notes to SharedPreferences");
-    }
-
-    private void loadNotesFromPreferences() {
-        if (getActivity() == null) return;
-        SharedPreferences sharedPreferences = getActivity().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        String notesJson = sharedPreferences.getString(KEY_NOTES, null);
-        noteList.clear();
-        if (notesJson != null) {
-            try {
-                JSONArray jsonArray = new JSONArray(notesJson);
-                for (int i = 0; i < jsonArray.length(); i++) {
-                    Note note = Note.fromJson(jsonArray.getString(i));
-                    if (note != null) {
-                        noteList.add(note);
-                    }
-                }
-                Log.d(TAG, "Loaded " + noteList.size() + " notes from SharedPreferences");
-            } catch (JSONException e) {
-                Log.e(TAG, "Error parsing saved notes JSON", e);
-            }
-        }
-        updateUIState();
     }
 
     @Override
@@ -159,104 +117,105 @@ public class TaskFragment extends Fragment {
 
     @Override
     public boolean onContextItemSelected(@NonNull MenuItem item) {
-        // Since onContextItemSelected is dispatched to all fragments, make sure we only handle it if we have a valid selection.
-        if (selectedNotePosition < 0 || selectedNotePosition >= noteList.size()) {
+        if (selectedTaskPosition < 0 || selectedTaskPosition >= taskList.size()) {
             return super.onContextItemSelected(item);
         }
 
-        Note note = noteList.get(selectedNotePosition);
+        TaskEntity task = taskList.get(selectedTaskPosition);
 
         if (item.getItemId() == 11) {
-            Log.i(TAG, "Membagikan catatan: " + note.getId());
+            Log.i(TAG, "Membagikan aktivitas: " + task.getId());
             Intent shareIntent = new Intent(Intent.ACTION_SEND);
             shareIntent.setType("text/plain");
-            shareIntent.putExtra(Intent.EXTRA_SUBJECT, note.getTitle());
-            shareIntent.putExtra(Intent.EXTRA_TEXT, note.getTitle() + "\n\n" + note.getContent() +
-                    (note.getReminder().isEmpty() ? "" : "\n\nPengingat: " + note.getReminder()));
+            shareIntent.putExtra(Intent.EXTRA_SUBJECT, task.getTitle());
+            shareIntent.putExtra(Intent.EXTRA_TEXT, task.getTitle() + "\n\n" + task.getDescription() +
+                    (task.getDate() == null || task.getDate().isEmpty() ? "" : "\n\nTanggal: " + task.getDate()));
             startActivity(Intent.createChooser(shareIntent, getString(R.string.menu_share)));
-            // Reset position
-            selectedNotePosition = -1;
+            selectedTaskPosition = -1;
             return true;
         } else if (item.getItemId() == 12) {
             if (getContext() == null) return super.onContextItemSelected(item);
             new AlertDialog.Builder(getContext())
-                    .setTitle("Hapus Catatan")
+                    .setTitle("Hapus Aktivitas")
                     .setMessage(R.string.confirm_delete_msg)
                     .setPositiveButton(R.string.yes, (dialog, which) -> {
-                        Log.i(TAG, "Menghapus catatan: " + note.getId());
-                        if (selectedNotePosition >= 0 && selectedNotePosition < noteList.size()) {
-                            noteList.remove(selectedNotePosition);
-                            saveNotesToPreferences();
-                            updateUIState();
-                            Toast.makeText(getContext(), "Catatan dihapus", Toast.LENGTH_SHORT).show();
-                        }
-                        selectedNotePosition = -1;
+                        Executors.newSingleThreadExecutor().execute(() -> {
+                            TaskReminderScheduler.cancelTaskReminder(requireContext(), task.getId());
+                            AppDatabase.getInstance(requireContext()).taskDao().delete(task);
+                            if (getActivity() != null) {
+                                getActivity().runOnUiThread(() -> {
+                                    Toast.makeText(getContext(), "Aktivitas dihapus", Toast.LENGTH_SHORT).show();
+                                    loadTasksFromDatabase();
+                                });
+                            }
+                        });
+                        selectedTaskPosition = -1;
                     })
-                    .setNegativeButton(R.string.no, (dialog, which) -> selectedNotePosition = -1)
+                    .setNegativeButton(R.string.no, (dialog, which) -> selectedTaskPosition = -1)
                     .show();
             return true;
         }
         return super.onContextItemSelected(item);
     }
 
-    private class NoteAdapter extends RecyclerView.Adapter<NoteAdapter.NoteViewHolder> {
+    private class TaskAdapter extends RecyclerView.Adapter<TaskAdapter.TaskViewHolder> {
 
         @NonNull
         @Override
-        public NoteViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+        public TaskViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_note, parent, false);
-            return new NoteViewHolder(view);
+            return new TaskViewHolder(view);
         }
 
         @Override
-        public void onBindViewHolder(@NonNull NoteViewHolder holder, int position) {
-            Note note = noteList.get(position);
-            holder.tvTitle.setText(note.getTitle());
-            holder.tvContentPreview.setText(note.getContent());
+        public void onBindViewHolder(@NonNull TaskViewHolder holder, int position) {
+            TaskEntity task = taskList.get(position);
+            holder.tvTitle.setText(task.getTitle());
+            holder.tvContentPreview.setText(task.getDescription());
 
-            holder.ivStar.setVisibility(note.isStarred() ? View.VISIBLE : View.GONE);
+            holder.ivStar.setVisibility(task.isStarred() ? View.VISIBLE : View.GONE);
 
-            holder.tvPriorityBadge.setText(note.getPriority() + " Prioritas");
-            if ("High".equals(note.getPriority())) {
+            holder.tvPriorityBadge.setText(task.getPriority() + " Prioritas");
+            if ("High".equalsIgnoreCase(task.getPriority())) {
                 holder.tvPriorityBadge.setBackgroundResource(R.drawable.bg_priority_high);
             } else {
                 holder.tvPriorityBadge.setBackgroundResource(R.drawable.bg_priority_low);
             }
 
-            if (note.getReminder() != null && !note.getReminder().isEmpty()) {
-                holder.tvReminderTime.setText("Pengingat: " + note.getReminder());
+            if (task.getDate() != null && !task.getDate().isEmpty()) {
+                holder.tvReminderTime.setText("Tanggal: " + task.getDate());
                 holder.tvReminderTime.setVisibility(View.VISIBLE);
             } else {
                 holder.tvReminderTime.setVisibility(View.GONE);
             }
 
             holder.itemView.setOnClickListener(v -> {
-                Log.d(TAG, "Membuka editor catatan: " + note.getId());
+                Log.d(TAG, "Membuka editor aktivitas: " + task.getId());
                 Intent intent = new Intent(getActivity(), AddEditNoteActivity.class);
-                intent.putExtra(AddEditNoteActivity.EXTRA_NOTE, note);
-                addEditNoteLauncher.launch(intent);
+                intent.putExtra(AddEditNoteActivity.EXTRA_TASK, task);
+                addEditTaskLauncher.launch(intent);
             });
 
             holder.itemView.setOnLongClickListener(v -> {
-                selectedNotePosition = holder.getAdapterPosition();
-                Log.d(TAG, "Catatan di-tekan lama pada posisi: " + selectedNotePosition);
+                selectedTaskPosition = holder.getAdapterPosition();
+                Log.d(TAG, "Aktivitas ditekan lama pada posisi: " + selectedTaskPosition);
                 return false;
             });
         }
 
         @Override
         public int getItemCount() {
-            return noteList.size();
+            return taskList.size();
         }
 
-        class NoteViewHolder extends RecyclerView.ViewHolder {
+        class TaskViewHolder extends RecyclerView.ViewHolder {
             TextView tvTitle;
             TextView tvContentPreview;
             ImageView ivStar;
             TextView tvPriorityBadge;
             TextView tvReminderTime;
 
-            public NoteViewHolder(@NonNull View itemView) {
+            public TaskViewHolder(@NonNull View itemView) {
                 super(itemView);
                 tvTitle = itemView.findViewById(R.id.tv_title);
                 tvContentPreview = itemView.findViewById(R.id.tv_content_preview);
